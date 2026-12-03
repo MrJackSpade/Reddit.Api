@@ -263,6 +263,28 @@ namespace Reddit.Api.Tests
         }
 
         [TestMethod]
+        public void Parse_LeavesTheCountOfAFocusedCommentsRepliesUnknown()
+        {
+            // View Context on r/KidsAreFuckingStupid 1ybtbru's 19tkoipdhrzwh (force-legacy-sct, context=3):
+            // its replies' "load more" just says "View more replies", with no count anywhere.
+            List<Thing<Comment>> roots = Parse("shreddit-comments-context.html", "t3_1ybtbru", "KidsAreFuckingStupid");
+
+            Thing<Comment> more = Replies(Find(roots, "t1_19tkoipdhrzwh")).Single(t => t.Kind == ThingKind.More);
+            Assert.AreEqual("t1_19tkoipdhrzwh", more.Data!.ParentId);
+            Assert.IsTrue(more.Data.MoreUrl!.Contains("commentId=t1_19tkoipdhrzwh", StringComparison.Ordinal));
+            Assert.IsFalse(string.IsNullOrEmpty(more.Data.MoreCursor));
+            Assert.IsNull(more.Data.Count);
+        }
+
+        [TestMethod]
+        public void Parse_ThrowsOnALoadMoreWithNoCountOrKnownLabel()
+        {
+            const string html = "<faceplate-partial src=\"/svc/shreddit/more-comments/r/sub/t3_y?startingDepth=1\"><input name=\"cursor\" value=\"c\"><span>Something else</span></faceplate-partial>";
+
+            Assert.ThrowsException<InvalidOperationException>(() => ShredditCommentParser.Parse(html, "t3_y", "sub"));
+        }
+
+        [TestMethod]
         public void Parse_ThrowsOnUnrecognisedMarkup()
         {
             const string html = "<shreddit-comment thingid=\"t1_x\" author=\"a\" depth=\"0\" created=\"2026-11-06T17:12:34.212000+0000\"></shreddit-comment>";

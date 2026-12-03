@@ -245,6 +245,9 @@ namespace Reddit.Api.Client
             return (text, $"<div class=\"md\"><p>{text}</p>\n</div>", CollapsedReasonCode.Deleted);
         }
 
+        /// <summary>What www's "load more" button says when it gives no count.</summary>
+        private static readonly HashSet<string> UncountedLabels = ["View more comments", "View more replies"];
+
         private static Comment ParseMore(HtmlNode partial, Comment? parent, string linkFullname, string? outerParent)
         {
             string url = HtmlEntity.DeEntitize(partial.GetAttributeValue("src", string.Empty));
@@ -255,8 +258,10 @@ namespace Reddit.Api.Client
             string id = parent == null ? "more" : $"more_{parent.Id}";
 
             // The count of replies it loads. The thread's next top-level page gives the count that
-            // remain in its URL instead, on the thread's first page only: the next pages in a "load
-            // more" response give no count at all (www's button just says "View more comments").
+            // remain in its URL instead, on the thread's first page only. Some give no count at all,
+            // and www's button just says "View more comments" or "View more replies": the next
+            // pages in a "load more" response, and the replies under a comment opened on its own
+            // (View Context).
             HtmlNode? number = partial.Descendants("faceplate-number").FirstOrDefault();
             System.Collections.Specialized.NameValueCollection query = System.Web.HttpUtility.ParseQueryString(url.Contains('?') ? url[(url.IndexOf('?') + 1)..] : string.Empty);
 
@@ -270,7 +275,7 @@ namespace Reddit.Api.Client
             {
                 count = int.Parse(remaining, CultureInfo.InvariantCulture);
             }
-            else if (parent == null && query["top-level"] == "1")
+            else if (partial.Descendants("span").Any(s => UncountedLabels.Contains(Text(s))))
             {
                 count = null;
             }
